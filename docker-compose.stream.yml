@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  whisper-stream:
+    build:
+      context: .
+      dockerfile: Dockerfile.stream
+    container_name: whisper-stream
+    restart: unless-stopped
+    environment:
+      - WHISPER_MODEL_PATH=${WHISPER_MODEL_PATH}
+      - WHISPER_THREADS=${STREAM_THREADS:-2}
+      - WHISPER_LANGUAGE=${WHISPER_LANGUAGE}
+      - STREAM_CAPTURE_ID=${STREAM_CAPTURE_ID:--1}
+      - STREAM_VAD_ENABLED=${STREAM_VAD_ENABLED:-false}
+      - STREAM_VAD_THRESHOLD=${STREAM_VAD_THRESHOLD:-0.5}
+      - STREAM_SAVE_AUDIO=${STREAM_SAVE_AUDIO:-false}
+    volumes:
+      - ./models:/models:ro
+      - whisper-stream-audio:/tmp/audio
+      - whisper-stream-results:/tmp/results
+    devices:
+      - /dev/snd:/dev/snd  # Pass through audio devices
+    deploy:
+      resources:
+        limits:
+          memory: ${STREAM_MEMORY_LIMIT:-2G}
+          cpus: ${STREAM_CPU_LIMIT:-1.0}
+        reservations:
+          memory: ${STREAM_MEMORY_LIMIT:-512M}
+          cpus: ${STREAM_CPU_LIMIT:-0.5}
+    stdin_open: true  # Keep STDIN open for interaction
+    tty: true         # Allocate pseudo-TTY
+    privileged: true  # Required for audio device access
+
+volumes:
+  whisper-stream-audio:
+    driver: local
+  whisper-stream-results:
+    driver: local

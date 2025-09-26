@@ -1,0 +1,97 @@
+# Multi-stage Dockerfile for whisper.cpp streaming service
+FROM ubuntu:22.04 as base
+
+# Set non-interactive frontend for apt
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install basic dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    curl \
+    git \
+    libfftw3-dev \
+    libopenblas-dev \
+    pkg-config \
+    python3 \
+    python3-pip \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install FFmpeg for audio format support
+RUN apt-get update && apt-get install -y \
+    libavcodec-dev \
+    libavformat-dev \
+    libavutil-dev \
+    libswresample-dev \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install SDL2 for audio capture and playback
+RUN apt-get update && apt-get install -y \
+    libsdl2-dev \
+    libsdl2-mixer-dev \
+    libsdl2-ttf-dev \
+    libasound2-dev \
+    libpulse-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install ALSA utilities for audio device management
+RUN apt-get update && apt-get install -y \
+    alsa-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Copy source code
+COPY . .
+
+# Build whisper.cpp with streaming support
+RUN cmake -B build \
+    -DWHISPER_BUILD_EXAMPLES=ON \
+    -DWHISPER_BUILD_TESTS=OFF \
+    -DWHISPER_FFMPEG=ON \
+    -DGGML_BLAS=ON \
+    -DWHISPER_SDL2=ON \
+    -DCMAKE_BUILD_TYPE=Release
+
+RUN cmake --build build -j --config Release
+
+# Download default model (tiny for fast performance)
+RUN ./models/download-ggml-model.sh tiny
+
+# Download VAD model for voice activity detection
+RUN ./models/download-vad-model.sh silero-v5.1.2
+
+# Create directories for audio and results
+RUN mkdir -p /tmp/audio /tmp/results
+
+# Create non-root user
+RUN useradd -m -u 1000 whisper && \
+    chown -R whisper:whisper /app /tmp/audio /tmp/results
+USER whisper
+
+# Set environment variables
+ENV WHISPER_MODEL_PATH=/app/models/ggml-tiny.bin
+ENV WHISPER_THREADS=4
+ENV WHISPER_LANGUAGE=en
+ENV STREAM_DEVICE=default
+ENV STREAM_VAD_ENABLED=false
+ENV STREAM_VAD_THRESHOLD=0.5
+ENV STREAM_PRINT_REALTIME=true
+ENV STREAM_SAVE_AUDIO=false
+
+# Default command
+CMD ./build/bin/whisper-stream \
+     --model "${WHISPER_MODEL_PATH}" \
+     --threads "${WHISPER_THREADS}" \
+     --language "${WHISPER_LANGUAGE}" \
+     --capture -1 \
+     --translate false \
+     $(if [ "$STREAM_VAD_ENABLED" = "true" ]; then echo "--vad-thold ${STREAM_VAD_THRESHOLD}"; fi) \
+     $(if [ "$STREAM_SAVE_AUDIO" = "true" ]; then echo "--save-audio"; fi)
+
+# Health check for streaming service
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD pgrep -f whisper-stream || exit 1

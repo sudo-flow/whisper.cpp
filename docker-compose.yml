@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  whisper-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: whisper-api
+    restart: unless-stopped
+    environment:
+      - WHISPER_MODEL_PATH=${WHISPER_MODEL_PATH}
+      - WHISPER_THREADS=${API_THREADS:-4}
+      - WHISPER_LANGUAGE=${WHISPER_LANGUAGE}
+      - WHISPER_TRANSLATE=${API_TRANSLATE:-false}
+      - WHISPER_WORD_TIMESTAMPS=${API_WORD_TIMESTAMPS:-true}
+      - WHISPER_MAX_LENGTH=${API_MAX_LENGTH:-0}
+      - WHISPER_TEMPERATURE=${API_TEMPERATURE:-0.0}
+      - WHISPER_BEAM_SIZE=${API_BEAM_SIZE:-5}
+      - API_PORT=${API_PORT}
+      - API_HOST=${API_HOST}
+      - ENABLE_FFMPEG=${ENABLE_FFMPEG}
+      - ENABLE_VAD=${ENABLE_VAD:-false}
+      - VAD_MODEL_PATH=${VAD_MODEL_PATH}
+      - VAD_THRESHOLD=${VAD_THRESHOLD:-0.5}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models:/models:ro
+      - ./samples:/samples:ro
+      - whisper-uploads:/tmp/uploads
+    deploy:
+      resources:
+        limits:
+          memory: ${API_MEMORY_LIMIT:-4G}
+          cpus: ${API_CPU_LIMIT:-2.0}
+        reservations:
+          memory: ${API_MEMORY_LIMIT:-1G}
+          cpus: ${API_CPU_LIMIT:-0.5}
+
+volumes:
+  whisper-uploads:
+    driver: local
