@@ -8,13 +8,18 @@ services:
     container_name: whisper-stream
     restart: unless-stopped
     environment:
-      - WHISPER_MODEL_PATH=${WHISPER_MODEL_PATH}
+      - WHISPER_MODEL_PATH=${STREAM_MODEL_PATH:-/models/ggml-tiny.bin}
       - WHISPER_THREADS=${STREAM_THREADS:-2}
       - WHISPER_LANGUAGE=${WHISPER_LANGUAGE}
       - STREAM_CAPTURE_ID=${STREAM_CAPTURE_ID:--1}
-      - STREAM_VAD_ENABLED=${STREAM_VAD_ENABLED:-false}
-      - STREAM_VAD_THRESHOLD=${STREAM_VAD_THRESHOLD:-0.5}
+      - STREAM_VAD_ENABLED=${STREAM_VAD_ENABLED:-true}
+      - STREAM_VAD_THRESHOLD=${STREAM_VAD_THRESHOLD:-0.6}
       - STREAM_SAVE_AUDIO=${STREAM_SAVE_AUDIO:-false}
+      - STREAM_PRINT_REALTIME=${STREAM_PRINT_REALTIME:-true}
+      - STREAM_ENABLE_TDRZ=${STREAM_ENABLE_TDRZ:-false}
+      - STREAM_TDRZ_MODEL_PATH=${STREAM_TDRZ_MODEL_PATH:-/models/ggml-tiny.bin}
+      - VAD_MODEL_PATH=${VAD_MODEL_PATH:-/models/ggml-silero-v5.1.2.bin}
+      - ALSA_DEBUG=0
     volumes:
       - ./models:/models:ro
       - whisper-stream-audio:/tmp/audio
@@ -31,7 +36,8 @@ services:
           cpus: ${STREAM_CPU_LIMIT:-0.5}
     stdin_open: true  # Keep STDIN open for interaction
     tty: true         # Allocate pseudo-TTY
-    privileged: true  # Required for audio device access
+    group_add:
+      - audio         # Add container user to audio group
 
 volumes:
   whisper-stream-audio:

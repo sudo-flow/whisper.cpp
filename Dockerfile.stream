@@ -83,14 +83,17 @@ ENV STREAM_PRINT_REALTIME=true
 ENV STREAM_SAVE_AUDIO=false
 
 # Default command
-CMD ./build/bin/whisper-stream \
+CMD /bin/sh -c './build/bin/whisper-stream \
      --model "${WHISPER_MODEL_PATH}" \
      --threads "${WHISPER_THREADS}" \
      --language "${WHISPER_LANGUAGE}" \
-     --capture -1 \
-     --translate false \
+     --capture ${STREAM_CAPTURE_ID:--1} \
+     --step 1000 \
+     --length 3000 \
+     --keep 500 \
      $(if [ "$STREAM_VAD_ENABLED" = "true" ]; then echo "--vad-thold ${STREAM_VAD_THRESHOLD}"; fi) \
-     $(if [ "$STREAM_SAVE_AUDIO" = "true" ]; then echo "--save-audio"; fi)
+     $(if [ "$STREAM_ENABLE_TDRZ" = "true" ]; then echo "-tdrz"; fi) \
+     $(if [ "$STREAM_SAVE_AUDIO" = "true" ]; then echo "--save-audio"; fi)'
 
 # Health check for streaming service
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
